@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>对话练习</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#f4f5f7;color:#1f2933;line-height:1.5}
+  .wrap{max-width:640px;margin:0 auto;padding:14px 14px 40px}
+  h1{font-size:24px;margin:6px 0 4px}
+  .sub{font-size:15px;color:#52606d;margin:0 0 12px}
+  .card{background:#fff;border-radius:14px;padding:14px;margin-top:12px;box-shadow:0 1px 6px rgba(0,0,0,.06)}
+  .talk{display:flex;justify-content:space-between;align-items:center;font-size:18px;font-weight:600;padding:14px;border-radius:12px;background:#fff;margin-top:10px;box-shadow:0 1px 6px rgba(0,0,0,.06);border:0;width:100%;text-align:left;color:#1f2933}
+  .talk small{font-weight:400;color:#7b8794;font-size:14px}
+  #pick label{display:block;margin:8px 0;font-size:17px}
+  #pick select{font-size:17px;padding:8px 10px;border-radius:10px;margin-left:6px}
+  #pickmsg{color:#c2410c;font-size:15px;min-height:20px}
+  .bar{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-top:6px}
+  .bar button{font-size:15px;padding:8px 12px;border-radius:10px;border:1px solid #cbd2d9;background:#fff;color:#1f2933}
+  .line{margin-top:12px;display:flex;flex-direction:column;max-width:88%}
+  .line.A{align-self:flex-start}
+  .line.B{align-self:flex-end}
+  #lines{display:flex;flex-direction:column}
+  .who{font-size:13px;font-weight:700;margin:0 6px 3px}
+  .A .who{color:#b42318}.B .who{color:#1d4ed8;text-align:right}
+  .bub{border-radius:16px;padding:12px 14px;font-size:20px;font-weight:600;border:3px solid transparent}
+  .A .bub{background:#ffe9e6}.B .bub{background:#e3edff}
+  .bub .zh{display:block;font-size:15px;font-weight:400;color:#52606d;margin-top:4px}
+  body.nozh .bub .zh{display:none}
+  .line.dim{opacity:.4}
+  .line.now .bub{border-color:#ffb020}
+  .acts{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+  .B .acts{justify-content:flex-end}
+  .acts button{font-size:16px;font-weight:600;padding:11px 14px;border-radius:12px;border:0;background:#1f2933;color:#fff;min-width:92px}
+  .acts button.rec{background:#d92d20}
+  .acts button.rec.on{background:#7a271a}
+  .acts button.play{background:#067647}
+  .acts button:disabled{background:#cbd2d9;color:#fff}
+  .line:not(.now) .acts{display:none}
+  .tip{font-size:14px;color:#7b8794;margin-top:6px}
+  .B .tip{text-align:right}
+  #nextbar{position:sticky;bottom:0;background:linear-gradient(transparent,#f4f5f7 30%);padding:18px 0 10px;margin-top:10px}
+  #next{width:100%;font-size:19px;font-weight:700;padding:15px;border:0;border-radius:14px;background:#ffb020;color:#111}
+  #done{text-align:center}
+  #done h2{margin:6px 0}
+  #done button{width:100%;font-size:18px;font-weight:700;padding:14px;border:0;border-radius:14px;margin-top:10px;background:#ffb020;color:#111}
+  #done button.alt{background:#fff;border:1px solid #cbd2d9}
+  .hide{display:none!important}
+  #err{color:#b42318;font-size:15px;margin-top:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div id="home">
+    <h1>对话练习</h1>
+    <p class="sub">两个人一人一个角色，你一句我一句。每句先听读音，再自己大声读并录下来，可以听听自己读得怎么样。</p>
+    <div class="card hide" id="pick">
+      <label>红色角色（A）是 <select id="whoa"></select></label>
+      <label>蓝色角色（B）是 <select id="whob"></select></label>
+      <div id="pickmsg"></div>
+    </div>
+    <div id="list"></div>
+  </div>
+
+  <div id="room" class="hide">
+    <div class="bar"><button id="back">‹ 换一段</button><b id="title"></b><button id="zh">隐藏中文</button></div>
+    <div id="lines"></div>
+    <div id="err"></div>
+    <div id="nextbar"><button id="next">下一句</button></div>
+  </div>
+
+  <div id="done" class="card hide">
+    <h2>这一段读完了！</h2>
+    <p id="sum" class="sub"></p>
+    <button id="swap">换角色再读一遍</button>
+    <button id="other" class="alt">选别的对话</button>
+  </div>
+</div>
+<script src="talks.js"></script>
+<script>
+// 链接 # 后面可带：h=飞书收件箱编号（完成后记一条记录），n=名单（公开网页里不写名字）
+const hash = new URLSearchParams(location.hash.slice(1));
+const HOOK = /^[\w-]{20,}$/.test(hash.get('h') || '') ? 'https://open.feishu.cn/open-apis/bot/v2/hook/' + hash.get('h') : '';
+const RUN = Math.random().toString(36).slice(2, 8);
+let NAMES = [];
+try { const raw = (hash.get('n') || '').replace(/-/g, '+').replace(/_/g, '/'); if (raw) NAMES = JSON.parse(decodeURIComponent(escape(atob(raw)))); } catch (e) { NAMES = []; }
+if (!Array.isArray(NAMES)) NAMES = [];
+NAMES = NAMES.filter(x => typeof x === 'string' && x.length > 0 && x.length <= 8).slice(0, 6);
+function post(text) {
+  if (!HOOK) return Promise.resolve();
+  return fetch(HOOK, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ msg_type: 'text', content: { text: text } }) }).catch(() => {});
+}
+const $ = id => document.getElementById(id);
+const audio = new Audio();           // 播放都从点击里触发（iPhone 不允许自动播放）
+let who = { A: '', B: '' }, talk = null, cur = 0, swapped = false, rounds = 0, tStart = 0;
+let recs = [], heard = [], stream = null, recorder = null, chunks = [], recIdx = -1, recTimer = 0, recT0 = 0;
+let stat = { playOk: 0, playFail: 0, recOk: 0, recFail: 0, why: '' };
+
+// 首页：对话列表
+TALKS.forEach(t => {
+  const b = document.createElement('button'); b.className = 'talk';
+  const s = document.createElement('span'); s.textContent = t.title;
+  const m = document.createElement('small'); m.textContent = t.lines.length + ' 句 ›';
+  b.appendChild(s); b.appendChild(m); b.addEventListener('click', () => open(t)); $('list').appendChild(b);
+});
+if (NAMES.length) {
+  $('pick').classList.remove('hide');
+  for (const k of ['a', 'b']) [''].concat(NAMES).forEach(n => { const o = document.createElement('option'); o.value = n; o.textContent = n || '请选择'; $('who' + k).appendChild(o); });
+}
+function roleName(r) { const real = swapped ? (r === 'A' ? 'B' : 'A') : r; return who[real] || (r === 'A' ? '红色角色' : '蓝色角色'); }
+
+function open(t) {
+  if (NAMES.length) {
+    who = { A: $('whoa').value, B: $('whob').value };
+    if (!who.A || !who.B) { $('pickmsg').textContent = '请先选好两个角色是谁'; window.scrollTo(0, 0); return; }
+    if (who.A === who.B && who.A !== '测试') { $('pickmsg').textContent = '两个角色不能是同一个人'; window.scrollTo(0, 0); return; }
+  }
+  talk = t; swapped = false; rounds = 0; begin();
+}
+function begin() {
+  cur = 0; recs = talk.lines.map(() => null); heard = talk.lines.map(() => false); tStart = Date.now();
+  stat = { playOk: 0, playFail: 0, recOk: 0, recFail: 0, why: '' };
+  $('home').classList.add('hide'); $('done').classList.add('hide'); $('room').classList.remove('hide');
+  $('title').textContent = talk.title; $('err').textContent = '';
+  const box = $('lines'); box.textContent = '';
+  talk.lines.forEach((l, i) => {
+    const d = document.createElement('div'); d.className = 'line ' + l[0]; d.id = 'L' + i;
+    const w = document.createElement('div'); w.className = 'who'; w.textContent = roleName(l[0]);
+    const bub = document.createElement('div'); bub.className = 'bub'; bub.textContent = l[1];
+    const zh = document.createElement('span'); zh.className = 'zh'; zh.textContent = l[2]; bub.appendChild(zh);
+    const acts = document.createElement('div'); acts.className = 'acts';
+    const b1 = mk('听读音', '', () => listen(i));
+    const b2 = mk('我来读', 'rec', () => toggleRec(i)); b2.id = 'R' + i;
+    const b3 = mk('听自己', 'play', () => playMine(i)); b3.id = 'P' + i; b3.disabled = true;
+    acts.appendChild(b1); acts.appendChild(b2); acts.appendChild(b3);
+    const tip = document.createElement('div'); tip.className = 'tip'; tip.id = 'T' + i;
+    d.appendChild(w); d.appendChild(bub); d.appendChild(acts); d.appendChild(tip); box.appendChild(d);
+  });
+  show();
+}
+function mk(text, cls, fn) { const b = document.createElement('button'); b.textContent = text; if (cls) b.className = cls; b.addEventListener('click', fn); return b; }
+function show() {
+  talk.lines.forEach((l, i) => { const d = $('L' + i); d.classList.toggle('now', i === cur); d.classList.toggle('dim', i > cur); });
+  $('next').textContent = cur >= talk.lines.length - 1 ? '读完了' : '下一句（轮到' + roleName(talk.lines[cur + 1][0]) + '）';
+  $('L' + cur).scrollIntoView({ block: 'center', behavior: 'smooth' });
+}
+function listen(i) {
+  stopRec(true);
+  audio.src = 'audio/' + talk.id + '_' + (i + 1) + '.mp3';
+  audio.play().then(() => { heard[i] = true; stat.playOk++; }).catch(e => { stat.playFail++; stat.why = 'play:' + (e && e.name); $('err').textContent = '读音放不出来，请告诉爸爸。'; });
+}
+function playMine(i) {
+  if (!recs[i]) return; stopRec(true);
+  audio.src = recs[i].url; audio.play().catch(e => { stat.why = 'mine:' + (e && e.name); $('err').textContent = '录音放不出来，请告诉爸爸。'; });
+}
+async function toggleRec(i) {
+  if (recorder && recorder.state === 'recording') { stopRec(false); return; }
+  audio.pause();
+  try {
+    if (!navigator.mediaDevices || !window.MediaRecorder) throw new Error('nosupport');
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    chunks = []; recIdx = i; recorder = new MediaRecorder(stream);
+    recorder.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+    recorder.onstop = () => {
+      const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/mp4' });
+      const sec = Math.round((Date.now() - recT0) / 100) / 10;
+      if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }   // 关掉麦克风，回放声音才会从喇叭出来
+      const k = recIdx; $('R' + k).classList.remove('on'); $('R' + k).textContent = '重读一遍';
+      if (blob.size > 800 && sec >= 0.5) {
+        if (recs[k]) URL.revokeObjectURL(recs[k].url);
+        recs[k] = { url: URL.createObjectURL(blob), sec: sec, bytes: blob.size }; stat.recOk++;
+        $('P' + k).disabled = false; $('T' + k).textContent = '录好了（' + sec + ' 秒），点"听自己"听一听';
+      } else { $('T' + k).textContent = '太短了，再读一遍'; }
+    };
+    recorder.start(); recT0 = Date.now();
+    $('R' + i).classList.add('on'); $('R' + i).textContent = '读完点这里'; $('T' + i).textContent = '正在录音，大声读……';
+    clearTimeout(recTimer); recTimer = setTimeout(() => stopRec(false), 15000);
+  } catch (e) {
+    stat.recFail++; stat.why = 'rec:' + (e && (e.name || e.message));
+    $('err').textContent = '麦克风用不了。请在弹出的提示里点"允许"，或者告诉爸爸。';
+  }
+}
+function stopRec(silent) { clearTimeout(recTimer); if (recorder && recorder.state === 'recording') recorder.stop(); }
+
+$('next').addEventListener('click', () => {
+  stopRec(true); audio.pause();
+  if (cur < talk.lines.length - 1) { cur++; show(); return; }
+  finish();
+});
+function finish() {
+  rounds++;
+  const usedMs = Date.now() - tStart;
+  const per = { A: { n: 0, rec: 0, sec: 0 }, B: { n: 0, rec: 0, sec: 0 } };
+  talk.lines.forEach((l, i) => { const real = swapped ? (l[0] === 'A' ? 'B' : 'A') : l[0]; per[real].n++; if (recs[i]) { per[real].rec++; per[real].sec += recs[i].sec; } });
+  $('room').classList.add('hide'); $('done').classList.remove('hide'); window.scrollTo(0, 0);
+  $('sum').textContent = (who.A || '红色角色') + '录了 ' + per.A.rec + ' / ' + per.A.n + ' 句，' + (who.B || '蓝色角色') + '录了 ' + per.B.rec + ' / ' + per.B.n + ' 句。';
+  post('#对话 ' + JSON.stringify({ run: RUN, talk: talk.id, round: rounds, swapped: swapped, usedMs: usedMs, stat: stat, per: per, ua: navigator.userAgent }));
+  // 每人记一条：这段对话读完了，录了几句。只有私下链接（带名单和收件箱）才记
+  for (const r of ['A', 'B']) {
+    if (!HOOK || !who[r]) continue;
+    const p = per[r], all = p.rec >= p.n;
+    post('#交卷 ' + JSON.stringify({ v: 1, id: RUN + '-' + talk.id + '-' + rounds + r, kind: who[r] === '测试' ? 'test' : 'answer', who: '', student: who[r],
+      lesson: '对话-' + RUN, subject: '英语对话', topic: '对读·' + talk.title, level: '', phase: 'main',
+      prompt: '两人对读《' + talk.title + '》，本人 ' + p.n + ' 句', given: '录音 ' + p.rec + ' 句，共 ' + Math.round(p.sec) + ' 秒', answer: '每句都读并录音',
+      correct: all, usedMs: usedMs, src: '对话练习', t: new Date().toISOString() }));
+  }
+}
+$('swap').addEventListener('click', () => { swapped = !swapped; begin(); });
+$('other').addEventListener('click', () => { $('done').classList.add('hide'); $('home').classList.remove('hide'); window.scrollTo(0, 0); });
+$('back').addEventListener('click', () => { stopRec(true); audio.pause(); $('room').classList.add('hide'); $('home').classList.remove('hide'); window.scrollTo(0, 0); });
+$('zh').addEventListener('click', () => { const off = document.body.classList.toggle('nozh'); $('zh').textContent = off ? '显示中文' : '隐藏中文'; });
+</script>
+</body>
+</html>
