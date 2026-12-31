@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>手机体检</title>
+<style>
+  body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#f6f7f9;color:#1f2933;margin:0;padding:16px;line-height:1.6}
+  .wrap{max-width:560px;margin:0 auto}
+  h1{font-size:22px;margin:4px 0 4px}
+  .lead{color:#52606d;font-size:15px;margin:0 0 14px}
+  .card{background:#fff;border-radius:14px;padding:18px;margin-bottom:14px;box-shadow:0 2px 10px rgba(0,0,0,.06)}
+  h2{font-size:18px;margin:0 0 6px}
+  p{margin:6px 0;font-size:15px;color:#3e4c59}
+  button{font-size:17px;padding:13px 10px;border:0;border-radius:12px;background:#2f80ed;color:#fff;width:100%;margin-top:10px}
+  button:disabled{background:#9aa5b1}
+  .row{display:flex;gap:10px}
+  .row button{flex:1}
+  .yes{background:#27ae60}.no{background:#e15b5b}
+  .ask{display:none;margin-top:10px;padding-top:10px;border-top:1px dashed #cbd2d9}
+  .state{margin-top:10px;font-size:15px;padding:10px 12px;border-radius:10px;display:none}
+  .ok{background:#e3f9e5;color:#1b6e2c}.bad{background:#ffe3e3;color:#a61b1b}.info{background:#e6f0ff;color:#1c4a8a}
+  .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
+  .cell{border-radius:10px;padding:10px 4px;text-align:center;font-size:13px;background:#e4e7eb;color:#7b8794}
+  .cell.on{background:#ffd76a;color:#5c4300;font-weight:600}
+  .cell.half{background:#fff3c4;color:#7c5e10}
+  #done{display:none;text-align:center;font-size:17px}
+  small{color:#7b8794}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>手机体检</h1>
+  <p class="lead">一共三项，从上往下按按钮就行，大约一分钟。结果会自动发给爸爸。</p>
+
+  <div class="card" id="c1">
+    <h2>第一项：听录音</h2>
+    <p>依次点下面三个按钮，每个都是同一句英语。</p>
+    <button data-snd="a.ogg" data-k="ogg">播放录音 甲</button>
+    <div class="ask" id="ask-ogg"><p>录音甲，听到声音了吗？</p><div class="row"><button class="yes" data-ans="ogg:1">听到了</button><button class="no" data-ans="ogg:0">没听到</button></div></div>
+    <button data-snd="b.mp3" data-k="mp3">播放录音 乙</button>
+    <div class="ask" id="ask-mp3"><p>录音乙，听到声音了吗？</p><div class="row"><button class="yes" data-ans="mp3:1">听到了</button><button class="no" data-ans="mp3:0">没听到</button></div></div>
+    <button data-snd="c.m4a" data-k="m4a">播放录音 丙</button>
+    <div class="ask" id="ask-m4a"><p>录音丙，听到声音了吗？</p><div class="row"><button class="yes" data-ans="m4a:1">听到了</button><button class="no" data-ans="m4a:0">没听到</button></div></div>
+    <div class="state" id="s1"></div>
+  </div>
+
+  <div class="card" id="c2">
+    <h2>第二项：说一句话</h2>
+    <p>点按钮后，手机可能会问"是否允许使用麦克风"，请点允许。然后对着手机说一句话，比如"今天天气很好"。3 秒后会自动放给你听。</p>
+    <button id="rec">开始录音（3 秒）</button>
+    <div class="ask" id="ask-mic"><p>听到自己刚才说的话了吗？</p><div class="row"><button class="yes" data-ans="mic:1">听到了</button><button class="no" data-ans="mic:0">没听到</button></div></div>
+    <div class="state" id="s2"></div>
+  </div>
+
+  <div class="card" id="c3">
+    <h2>第三项：看一张图</h2>
+    <p>下面应该出现 12 个小格子，有的是亮黄色，有的是灰色。</p>
+    <div class="grid" id="grid"></div>
+    <div class="ask" id="ask-map" style="display:block"><p>看到格子了吗？</p><div class="row"><button class="yes" data-ans="map:1">看到了</button><button class="no" data-ans="map:0">没看到</button></div></div>
+    <div class="state" id="s3"></div>
+  </div>
+
+  <div class="card" id="done">✓ 三项都做完了，谢谢！可以关掉这个页面了。</div>
+  <small id="foot"></small>
+</div>
+<script>
+// 链接 # 后面带两样东西：h = 飞书收件箱编号，d = 一份假数据。它们不会写在这个公开页面里。
+const hash = new URLSearchParams(location.hash.slice(1));
+const HOOK = /^[\w-]{20,}$/.test(hash.get('h') || '') ? 'https://open.feishu.cn/open-apis/bot/v2/hook/' + hash.get('h') : '';
+const RUN = Math.random().toString(36).slice(2, 8);
+const answered = {};
+
+function report(item, data) {
+  if (!HOOK) return;
+  const rec = Object.assign({ run: RUN, item: item }, data);
+  fetch(HOOK, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ msg_type: 'text', content: { text: '#体检 ' + JSON.stringify(rec) } }) }).catch(() => {});
+}
+function state(id, cls, text) {
+  const el = document.getElementById(id);
+  el.style.display = 'block'; el.className = 'state ' + cls; el.textContent = text;
+}
+function checkDone() {
+  if (['ogg', 'mp3', 'm4a', 'mic', 'map'].every(k => k in answered)) {
+    document.getElementById('done').style.display = 'block';
+    report('完成', { answers: answered });
+  }
+}
+
+// 打开页面时先报到
+report('打开', {
+  ua: navigator.userAgent, w: innerWidth, h: innerHeight,
+  inFeishu: /Lark|Feishu/i.test(navigator.userAgent),
+  canOgg: (new Audio()).canPlayType('audio/ogg; codecs="opus"'),
+  canMp3: (new Audio()).canPlayType('audio/mpeg'),
+  canM4a: (new Audio()).canPlayType('audio/mp4; codecs="mp4a.40.2"'),
+  hasMic: !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia),
+  hasRecorder: typeof MediaRecorder !== 'undefined'
+});
+document.getElementById('foot').textContent = HOOK ? '本次编号 ' + RUN : '提示：这个链接不完整，结果不会自动发送。';
+
+// 第一项：三种格式的录音
+document.querySelectorAll('button[data-snd]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const k = btn.dataset.k;
+    const a = new Audio(btn.dataset.snd);
+    let said = false;
+    const say = (ok, why) => { if (said) return; said = true; report('播放', { fmt: k, auto: ok, why: why || '' }); };
+    a.addEventListener('ended', () => say(true));
+    a.addEventListener('error', () => { say(false, 'error ' + (a.error ? a.error.code : '')); state('s1', 'bad', '这一段手机放不出来，没关系，请点"没听到"，继续下一个。'); });
+    const p = a.play();
+    if (p && p.catch) p.catch(e => { say(false, e.name); state('s1', 'bad', '这一段手机放不出来，没关系，请点"没听到"，继续下一个。'); });
+    document.getElementById('ask-' + k).style.display = 'block';
+  });
+});
+
+// 第二项：麦克风
+const recBtn = document.getElementById('rec');
+recBtn.addEventListener('click', async () => {
+  recBtn.disabled = true;
+  if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) || typeof MediaRecorder === 'undefined') {
+    state('s2', 'bad', '这个页面用不了麦克风。请点"没听到"。');
+    report('麦克风', { ok: false, why: 'no-api' });
+    document.getElementById('ask-mic').style.display = 'block'; recBtn.disabled = false; return;
+  }
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+  catch (e) {
+    state('s2', 'bad', '麦克风没有打开（' + e.name + '）。请点"没听到"。');
+    report('麦克风', { ok: false, why: e.name });
+    document.getElementById('ask-mic').style.display = 'block'; recBtn.disabled = false; return;
+  }
+  const chunks = [];
+  let mr;
+  try { mr = new MediaRecorder(stream); }
+  catch (e) {
+    stream.getTracks().forEach(t => t.stop());
+    state('s2', 'bad', '录音功能启动失败（' + e.name + '）。请点"没听到"。');
+    report('麦克风', { ok: false, why: 'recorder ' + e.name });
+    document.getElementById('ask-mic').style.display = 'block'; recBtn.disabled = false; return;
+  }
+  mr.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+  mr.onstop = () => {
+    stream.getTracks().forEach(t => t.stop());
+    const blob = new Blob(chunks, { type: mr.mimeType || 'audio/mp4' });
+    report('麦克风', { ok: blob.size > 0, mime: mr.mimeType, bytes: blob.size });
+    state('s2', 'info', '录好了，正在放给你听……');
+    const a = new Audio(URL.createObjectURL(blob));
+    const p = a.play(); if (p && p.catch) p.catch(e => report('麦克风回放', { ok: false, why: e.name }));
+    document.getElementById('ask-mic').style.display = 'block';
+    recBtn.disabled = false; recBtn.textContent = '再录一次（3 秒）';
+  };
+  state('s2', 'info', '正在录音，请说话……');
+  mr.start();
+  setTimeout(() => { try { mr.stop(); } catch (e) {} }, 3000);
+});
+
+// 第三项：从链接里取出数据，画成格子
+(function () {
+  const grid = document.getElementById('grid');
+  let cells = null, why = '';
+  try {
+    const b = (hash.get('d') || '').replace(/-/g, '+').replace(/_/g, '/');
+    const bytes = Uint8Array.from(atob(b), c => c.charCodeAt(0));
+    cells = JSON.parse(new TextDecoder().decode(bytes)).cells;
+  } catch (e) { why = e.name; }
+  if (!Array.isArray(cells)) {
+    state('s3', 'bad', '数据没有带过来。请点"没看到"。');
+    report('数据', { ok: false, why: why || 'empty' });
+    return;
+  }
+  cells.forEach(c => {
+    const d = document.createElement('div');
+    d.className = 'cell' + (c[1] === 2 ? ' on' : c[1] === 1 ? ' half' : '');
+    d.textContent = c[0];
+    grid.appendChild(d);
+  });
+  report('数据', { ok: true, n: cells.length });
+})();
+
+// 所有"听到了/没听到"按钮
+document.querySelectorAll('button[data-ans]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const [k, v] = btn.dataset.ans.split(':');
+    answered[k] = v === '1';
+    report('回答', { q: k, yes: v === '1' });
+    const box = btn.closest('.ask');
+    box.innerHTML = '<p>' + (v === '1' ? '✓ 已记下：可以' : '✓ 已记下：不行') + '</p>';
+    checkDone();
+  });
+});
+</script>
+</body>
+</html>
