@@ -1,0 +1,37 @@
+// 抢答用词库：每个词都在剑桥 A2 Key（KET）官方词汇表里，中文意思自己配的。
+// 按"同一类"分组，干扰项从同组里抽，这样四个选项词性相同、难度接近。
+// 格式：组名 -> "英文=中文" 用逗号隔开
+window.KET_GROUPS = {
+  '吃的': 'apple=苹果,banana=香蕉,bread=面包,butter=黄油,cake=蛋糕,carrot=胡萝卜,cheese=奶酪,chicken=鸡肉,chocolate=巧克力,egg=鸡蛋,fish=鱼,grape=葡萄,honey=蜂蜜,lemon=柠檬,meat=肉,mushroom=蘑菇,onion=洋葱,orange=橙子,potato=土豆,rice=米饭,salad=沙拉,salt=盐,sandwich=三明治,soup=汤,sugar=糖,tomato=西红柿,vegetable=蔬菜,biscuit=饼干,pasta=意大利面,pepper=胡椒',
+  '喝的和餐具': 'coffee=咖啡,juice=果汁,milk=牛奶,tea=茶,water=水,bottle=瓶子,bowl=碗,cup=杯子,fork=叉子,glass=玻璃杯,knife=刀,plate=盘子,spoon=勺子,menu=菜单,dish=一道菜',
+  '三餐': 'breakfast=早餐,lunch=午餐,dinner=晚餐,snack=零食,picnic=野餐,barbecue=烧烤,meal=一顿饭,dessert=甜点',
+  '家里': 'bathroom=浴室,bedroom=卧室,kitchen=厨房,garden=花园,garage=车库,living room=客厅,dining room=餐厅,hall=门厅,roof=屋顶,floor=地板,wall=墙,stairs=楼梯,door=门,window=窗户,gate=大门,lift=电梯',
+  '家具用品': 'bed=床,blanket=毯子,bookshelf=书架,chair=椅子,clock=钟,cupboard=橱柜,curtain=窗帘,desk=书桌,drawer=抽屉,fridge=冰箱,lamp=台灯,mirror=镜子,pillow=枕头,shelf=架子,sofa=沙发,table=桌子,towel=毛巾,cooker=炉灶,sink=水槽,carpet=地毯',
+  '衣服': 'belt=腰带,boot=靴子,cap=鸭舌帽,coat=外套,dress=连衣裙,glove=手套,hat=帽子,jacket=夹克,jeans=牛仔裤,pocket=口袋,raincoat=雨衣,scarf=围巾,shirt=衬衫,shoe=鞋,shorts=短裤,skirt=裙子,sock=袜子,sweater=毛衣,trousers=长裤,umbrella=雨伞,uniform=校服,swimsuit=泳衣,ring=戒指,necklace=项链',
+  '身体': 'arm=手臂,back=后背,ear=耳朵,eye=眼睛,face=脸,finger=手指,foot=脚,hair=头发,hand=手,head=头,heart=心脏,leg=腿,mouth=嘴,neck=脖子,nose=鼻子,stomach=胃,tooth=牙齿,blood=血,body=身体,brain=大脑',
+  '家人和人': 'aunt=姑姑或阿姨,brother=兄弟,cousin=堂表兄弟姐妹,daughter=女儿,father=父亲,grandfather=祖父,grandmother=祖母,husband=丈夫,mother=母亲,parent=父母,sister=姐妹,son=儿子,uncle=叔叔或舅舅,wife=妻子,baby=婴儿,child=孩子,friend=朋友,guest=客人,neighbour=邻居,teenager=青少年,adult=成年人',
+  '职业': 'actor=演员,artist=画家,chef=厨师,cleaner=清洁工,dentist=牙医,doctor=医生,driver=司机,engineer=工程师,farmer=农民,guide=导游,journalist=记者,manager=经理,mechanic=修理工,nurse=护士,painter=油漆工,photographer=摄影师,pilot=飞行员,police officer=警察,singer=歌手,teacher=老师,waiter=服务员,writer=作家,student=学生,tour guide=旅行向导,shop assistant=店员,receptionist=前台接待',
+  '地点': 'airport=机场,bank=银行,bridge=桥,castle=城堡,cinema=电影院,factory=工厂,farm=农场,hospital=医院,hotel=酒店,library=图书馆,market=市场,museum=博物馆,park=公园,pharmacy=药店,post office=邮局,restaurant=餐馆,school=学校,station=车站,supermarket=超市,theatre=剧院,university=大学,zoo=动物园,stadium=体育场,bookshop=书店,cafe=咖啡馆,square=广场,petrol station=加油站',
+  '交通': 'bicycle=自行车,boat=小船,bus=公共汽车,car=小汽车,coach=长途大巴,helicopter=直升机,motorbike=摩托车,plane=飞机,ship=轮船,taxi=出租车,train=火车,tram=有轨电车,underground=地铁,lorry=卡车',
+  '出行': 'ticket=票,passport=护照,luggage=行李,map=地图,journey=旅程,flight=航班,platform=站台,passenger=乘客,traffic=交通,suitcase=行李箱,tourist=游客,visitor=来访者,holiday=假期,trip=短途旅行,tour=观光游,backpack=背包,roundabout=环岛,crossing=人行横道,corner=拐角',
+  '学校': 'blackboard=黑板,classroom=教室,dictionary=词典,eraser=橡皮,exam=考试,homework=家庭作业,lesson=一节课,notebook=笔记本,pencil=铅笔,ruler=尺子,subject=科目,timetable=课程表,textbook=课本,term=学期,mark=分数,project=课题,diploma=文凭,break=课间休息,mistake=错误,answer=答案,question=问题,sentence=句子,vocabulary=词汇',
+  '科目': 'art=美术,biology=生物,chemistry=化学,geography=地理,history=历史,maths=数学,music=音乐,physics=物理,science=科学,language=语言',
+  '动物': 'bear=熊,bee=蜜蜂,bird=鸟,cat=猫,chicken=鸡,cow=奶牛,dog=狗,dolphin=海豚,duck=鸭子,elephant=大象,horse=马,insect=昆虫,lion=狮子,monkey=猴子,mouse=老鼠,pet=宠物,rabbit=兔子,sheep=绵羊,snake=蛇,tiger=老虎,whale=鲸鱼,fish=鱼类,animal=动物',
+  '自然': 'beach=海滩,cloud=云,desert=沙漠,field=田野,fire=火,flower=花,forest=森林,grass=草,hill=小山,island=岛,lake=湖,moon=月亮,mountain=高山,rain=雨,river=河,sea=大海,sky=天空,snow=雪,star=星星,sun=太阳,tree=树,wind=风,wood=木头,ice=冰,storm=暴风雨,fog=雾,thunderstorm=雷雨,rainforest=雨林,air=空气',
+  '时间': 'afternoon=下午,evening=傍晚,morning=早晨,night=夜晚,midnight=午夜,noon=正午,today=今天,tomorrow=明天,yesterday=昨天,weekend=周末,week=星期,month=月,year=年,century=世纪,minute=分钟,hour=小时,second=秒,moment=片刻,date=日期,birthday=生日',
+  '星期': 'Monday=星期一,Tuesday=星期二,Wednesday=星期三,Thursday=星期四,Friday=星期五,Saturday=星期六,Sunday=星期日',
+  '月份和季节': 'January=一月,February=二月,March=三月,April=四月,May=五月,June=六月,July=七月,August=八月,September=九月,October=十月,November=十一月,December=十二月,spring=春天,summer=夏天,autumn=秋天,winter=冬天',
+  '运动爱好': 'badminton=羽毛球,baseball=棒球,basketball=篮球,chess=国际象棋,cricket=板球,cycling=骑自行车,dancing=跳舞,fishing=钓鱼,football=足球,golf=高尔夫球,hockey=曲棍球,rugby=橄榄球,running=跑步,sailing=帆船运动,skiing=滑雪,surfing=冲浪,swimming=游泳,table tennis=乒乓球,tennis=网球,volleyball=排球,skateboarding=滑板运动,climbing=攀岩,camping=露营,painting=绘画,photography=摄影',
+  '比赛': 'match=比赛,team=队伍,player=运动员,prize=奖品,winner=获胜者,goal=进球,race=赛跑,competition=竞赛,game=游戏,score=比分,coach=教练,club=俱乐部,member=成员,practice=练习,rest=休息',
+  '娱乐': 'cartoon=动画片,concert=音乐会,drum=鼓,festival=节日,film=电影,guitar=吉他,magazine=杂志,newspaper=报纸,piano=钢琴,song=歌曲,band=乐队,camera=相机,photo=照片,picture=图画,programme=节目,screen=屏幕,stage=舞台,story=故事,video=视频,party=聚会,poster=海报,circus=马戏团,exhibition=展览',
+  '科技通信': 'computer=电脑,keyboard=键盘,laptop=笔记本电脑,mouse=鼠标,internet=互联网,email=电子邮件,message=消息,password=密码,website=网站,envelope=信封,letter=信,postcard=明信片,address=地址,stamp=邮票,battery=电池,printer=打印机,machine=机器,file=文件',
+  '东西': 'bag=包,box=盒子,key=钥匙,money=钱,wallet=钱包,purse=女式钱包,gift=礼物,toy=玩具,watch=手表,glasses=眼镜,comb=梳子,soap=肥皂,brush=刷子,scissors=剪刀,paper=纸,card=卡片,diary=日记,light=灯,tent=帐篷,bin=垃圾桶,rubbish=垃圾,ball=球,kite=风筝,doll=洋娃娃,cheque=支票,bill=账单,receipt=收据',
+  '形容人和感受': 'angry=生气的,bored=感到无聊的,brave=勇敢的,busy=忙碌的,careful=小心的,clever=聪明的,friendly=友好的,funny=好笑的,happy=开心的,hungry=饿的,kind=善良的,lazy=懒惰的,lucky=幸运的,polite=有礼貌的,quiet=安静的,sad=难过的,sick=生病的,thirsty=口渴的,tired=累的,worried=担心的,afraid=害怕的,surprised=惊讶的,famous=有名的,rich=富有的,poor=贫穷的,married=已婚的,young=年轻的,old=年老的,pleased=满意的,sorry=抱歉的',
+  '形容东西': 'cheap=便宜的,expensive=贵的,clean=干净的,dirty=脏的,dangerous=危险的,safe=安全的,difficult=困难的,easy=容易的,empty=空的,full=满的,heavy=重的,light=轻的,high=高的,low=低的,long=长的,short=短的,new=新的,modern=现代的,noisy=吵闹的,strong=强壮的,wide=宽的,thin=瘦的,fat=胖的,soft=软的,hard=硬的,sweet=甜的,fresh=新鲜的,boring=无聊的,interesting=有趣的,important=重要的,popular=受欢迎的,useful=有用的,terrible=糟糕的,wonderful=精彩的,strange=奇怪的,different=不同的,same=相同的,possible=可能的',
+  '天气冷暖': 'cloudy=多云的,cold=寒冷的,cool=凉爽的,dry=干燥的,foggy=有雾的,hot=炎热的,sunny=晴朗的,warm=温暖的,wet=潮湿的,windy=刮风的',
+  '颜色': 'black=黑色,blue=蓝色,brown=棕色,green=绿色,grey=灰色,orange=橙色,pink=粉色,purple=紫色,red=红色,white=白色,yellow=黄色,gold=金色,silver=银色',
+  '动作一': 'arrive=到达,leave=离开,borrow=借入,lend=借出,buy=买,sell=卖,carry=搬运,catch=接住,choose=选择,climb=爬,close=关上,open=打开,cook=做饭,cut=切,dance=跳舞,draw=画画,drive=开车,fly=飞,jump=跳,kick=踢,laugh=笑,cry=哭,listen=听,paint=涂漆,pull=拉,push=推,read=读,ride=骑,run=跑,sing=唱歌,sit=坐,stand=站,swim=游泳,throw=扔,walk=走,wash=洗,write=写,sleep=睡觉,wake=醒来,wear=穿戴',
+  '动作二': 'agree=同意,answer=回答,ask=问,believe=相信,decide=决定,explain=解释,forget=忘记,remember=记得,guess=猜,hope=希望,invite=邀请,learn=学习,teach=教,need=需要,plan=计划,practise=练习,prefer=更喜欢,repeat=重复,understand=理解,wait=等待,want=想要,worry=担心,win=赢,lose=输掉,pay=付钱,spend=花费,save=节省,build=建造,break=打破,repair=修理,find=找到,follow=跟随,finish=完成,begin=开始,change=改变,help=帮助,meet=见面,visit=拜访,travel=旅行,study=学习功课,improve=提高,describe=描述,complete=填完,check=检查,cross=穿过,turn=转弯,stay=停留,return=归还,send=寄送,receive=收到,bring=带来,keep=保留,hurt=弄疼,feel=感觉,enjoy=享受,hate=讨厌',
+  '位置方向': 'north=北,south=南,east=东,west=西,left=左,right=右,front=前面,middle=中间,top=顶部,bottom=底部,inside=里面,outside=外面,upstairs=楼上,downstairs=楼下',
+  '身体健康': 'accident=事故,ambulance=救护车,appointment=预约,cold=感冒,headache=头痛,medicine=药,pain=疼痛,temperature=体温,toothache=牙痛,stomach ache=胃痛,exercise=锻炼,health=健康,problem=麻烦,danger=危险'
+};

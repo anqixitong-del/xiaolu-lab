@@ -25,7 +25,7 @@
   .word{flex:0 0 auto;text-align:center;font-size:clamp(30px,9vmin,64px);font-weight:800;margin:6px 0 8px;letter-spacing:1px;color:#111}
   .msg{height:24px;text-align:center;font-size:16px;font-weight:700}
   .opts{flex:1 1 0;min-height:0;display:grid;grid-template-columns:1fr 1fr;gap:10px}
-  .opt{display:flex;align-items:center;justify-content:center;border-radius:14px;background:#fff;
+  .opt{text-align:center;padding:4px;line-height:1.15;display:flex;align-items:center;justify-content:center;border-radius:14px;background:#fff;
     font-size:clamp(18px,5vmin,30px);font-weight:700;color:#111;border:3px solid rgba(0,0,0,.12);touch-action:none}
   #pa .opt.down{background:#ffd3cf}
   #pb .opt.down{background:#cfe2ff}
@@ -37,6 +37,9 @@
   #cover h1{font-size:28px;margin:0 0 10px}
   #cover p{font-size:16px;line-height:1.7;margin:4px 0;color:#d5d5d5;max-width:460px}
   #cover button{margin-top:22px;font-size:22px;font-weight:700;padding:16px 44px;border:0;border-radius:14px;background:#ffb020;color:#111}
+  #review{touch-action:pan-y;margin-top:12px;font-size:15px;line-height:1.8;color:#ffe9b0;max-width:520px;max-height:34vh;overflow:auto}
+  .half.wait .opt{opacity:.25}
+  .word.zh{font-size:clamp(26px,8vmin,54px)}
   #cover small{margin-top:14px;color:#888;font-size:12px}
 </style>
 </head>
@@ -55,143 +58,143 @@
 <div id="cover">
   <h1>单词抢答</h1>
   <p>两个人用同一台手机或平板，一人一半屏幕。</p>
-  <p>看英文，点对应的中文。<b>先点对的得 1 分</b>；点错了这一题就不能再点。</p>
-  <p>一共 20 题。</p>
+  <p>看题目，点对应的意思。<b>先点对的得 1 分</b>，同时点对各得 1 分。</p>
+  <p>点错了这一题不能再点，下一题还要多等一会儿。一共 20 题。</p>
+  <div id="review"></div>
   <button id="start">开始</button>
   <small id="foot"></small>
 </div>
+<script src="words.js"></script>
 <script>
-// KET 词表里的 20 个词（测试用）。[英文, 正确中文, 三个干扰项]
-const WORDS = [
-  ['kitchen','厨房',['卧室','花园','客厅']],
-  ['weather','天气',['季节','温度','星期']],
-  ['breakfast','早餐',['午餐','晚餐','点心']],
-  ['expensive','贵的',['便宜的','漂亮的','重要的']],
-  ['holiday','假期',['周末','生日','节目']],
-  ['museum','博物馆',['图书馆','电影院','体育馆']],
-  ['umbrella','雨伞',['帽子','雨衣','手套']],
-  ['hungry','饿的',['渴的','累的','困的']],
-  ['teacher','老师',['学生','医生','司机']],
-  ['bridge','桥',['河','路','塔']],
-  ['borrow','借',['买','还','卖']],
-  ['quiet','安静的',['很快的','干净的','吵闹的']],
-  ['ticket','票',['钱包','护照','地图']],
-  ['hospital','医院',['酒店','学校','车站']],
-  ['Thursday','星期四',['星期二','星期三','星期五']],
-  ['vegetable','蔬菜',['水果','肉','米饭']],
-  ['arrive','到达',['离开','开始','等待']],
-  ['dangerous','危险的',['安全的','困难的','有趣的']],
-  ['neighbour','邻居',['亲戚','朋友','客人']],
-  ['forget','忘记',['记得','发现','相信']]
-];
+// 词库：words.js（都在剑桥 KET 官方词表里）。每局随机 20 题，题型随机：看英文选中文 / 看中文选英文。
+const GROUPS = Object.keys(KET_GROUPS).map(g => KET_GROUPS[g].split(',').map(x => { const p = x.split('='); return { en: p[0], zh: p[1] }; }));
+const ALL = []; GROUPS.forEach((items, gi) => items.forEach((w, wi) => ALL.push([gi, wi])));
+const N = 20, OPEN_MS = 1000, PENALTY_MS = 1500, TIE_MS = 8;
 
-// 链接 # 后面可带 h=飞书收件箱编号，用来把"技术测试结果"自动发给爸爸；不带也能玩。不记成绩。
+// 链接 # 后面可带 h=飞书收件箱编号，只发技术数据（#抢答），不是成绩，不进表格。
 const hash = new URLSearchParams(location.hash.slice(1));
 const HOOK = /^[\w-]{20,}$/.test(hash.get('h') || '') ? 'https://open.feishu.cn/open-apis/bot/v2/hook/' + hash.get('h') : '';
 const RUN = Math.random().toString(36).slice(2, 8);
 function report(item, data) {
   if (!HOOK) return Promise.resolve();
   return fetch(HOOK, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ msg_type: 'text', content: { text: '#抢答 ' + JSON.stringify(Object.assign({ run: RUN, item: item }, data)) } }) }).catch(() => {});
+    body: JSON.stringify({ msg_type: 'text', content: { text: '#抢答 ' + JSON.stringify(Object.assign({ run: RUN, item: item, ver: 2 }, data)) } }) }).catch(() => {});
 }
 
 const P = { a: document.getElementById('pa'), b: document.getElementById('pb') };
-const cover = document.getElementById('cover');
-const startBtn = document.getElementById('start');
-document.getElementById('foot').textContent = '本局编号 ' + RUN;
+const cover = document.getElementById('cover'), startBtn = document.getElementById('start'), review = document.getElementById('review');
+document.getElementById('foot').textContent = '词库 ' + ALL.length + ' 个 KET 单词';
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 const q = s => P[s].querySelector.bind(P[s]);
+const other = s => s === 'a' ? 'b' : 'a';
 
-let order = [], idx = -1, cur = null, open = false, t0 = 0;
-let score = { a: 0, b: 0 }, locked = { a: false, b: false };
-// 技术数据：同时按在屏幕上的手指数、每题两人各自的反应时间
-const active = new Set(); let maxTouch = 0; let rounds = []; let round = null;
-let bothSides = 0; // 有多少题两个人都点到了（说明两边的点击都收到了）
-let lost = 0;      // pointerdown 之后被系统取消的次数
+let order = [], idx = -1, cur = null, open = false, t0 = 0, tieTimer = 0;
+let score = { a: 0, b: 0 }, locked = { a: false, b: false }, ready = { a: false, b: false }, penalty = { a: false, b: false };
+let hit = { a: null, b: null };           // 这一题各自点对的时刻
+const active = new Set(); let maxTouch = 0, lost = 0, early = 0, ties = 0, rounds = [], round = null, missed = [];
 
+function makeQuestion(gi, wi) {
+  const items = GROUPS[gi], w = items[wi];
+  const en2zh = Math.random() < 0.5;
+  const key = en2zh ? 'zh' : 'en', show = en2zh ? 'en' : 'zh';
+  // 干扰项从同一组里抽，意思和写法都不能和正确答案一样
+  const pool = shuffle(items.filter(x => x.zh !== w.zh && x.en !== w.en));
+  const opts = [w[key]]; for (const x of pool) { if (opts.length >= 4) break; if (opts.indexOf(x[key]) < 0) opts.push(x[key]); }
+  return { show: w[show], right: w[key], opts: shuffle(opts), en2zh: en2zh, w: w };
+}
 function render() {
   for (const s of ['a', 'b']) {
-    q(s)('.word').textContent = cur.en;
-    q(s)('.msg').textContent = '';
+    const wd = q(s)('.word'); wd.textContent = cur.show; wd.classList.toggle('zh', !cur.en2zh);
+    q(s)('.msg').textContent = penalty[s] ? '上一题点错了，多等一会儿' : '';
     q(s)('.prog').textContent = (idx + 1) + ' / ' + order.length;
     q(s)('.score').textContent = score[s];
-    P[s].classList.remove('locked');
+    P[s].classList.remove('locked'); P[s].classList.add('wait');
     const box = q(s)('.opts'); box.textContent = '';
-    cur.opts.forEach((txt, i) => {
-      const d = document.createElement('div'); d.className = 'opt'; d.textContent = txt; d.dataset.i = i; d.dataset.s = s;
-      box.appendChild(d);
-    });
+    cur.opts.forEach(txt => { const d = document.createElement('div'); d.className = 'opt'; d.textContent = txt; d.dataset.s = s; box.appendChild(d); });
   }
 }
 function next() {
   idx++;
   if (idx >= order.length) return finish();
-  const w = WORDS[order[idx]];
-  cur = { en: w[0], zh: w[1], opts: shuffle([w[1]].concat(w[2])) };
-  locked = { a: false, b: false };
-  round = { n: idx + 1, w: w[0], a: null, b: null, win: '' };
-  render();
-  open = true; t0 = performance.now();
-}
-function endRound(winner) {
-  open = false; round.win = winner || ''; rounds.push(round);
-  if (round.a !== null && round.b !== null) bothSides++;
+  cur = makeQuestion(order[idx][0], order[idx][1]);
+  locked = { a: false, b: false }; ready = { a: false, b: false }; hit = { a: null, b: null };
+  round = { n: idx + 1, w: cur.w.en, a: null, b: null, win: '' };
+  render(); open = true; t0 = performance.now();
+  const myIdx = idx;
   for (const s of ['a', 'b']) {
-    P[s].classList.add('locked');
-    P[s].querySelectorAll('.opt').forEach(o => { if (o.textContent === cur.zh) o.classList.add('right'); });
-    q(s)('.score').textContent = score[s];
-    q(s)('.msg').textContent = winner ? (winner === s ? '抢到了！+1' : '对方抢到了') : '都没答对';
+    const wait = OPEN_MS + (penalty[s] ? PENALTY_MS : 0);
+    setTimeout(() => { if (idx !== myIdx || !open) return; ready[s] = true; P[s].classList.remove('wait'); if (!locked[s]) q(s)('.msg').textContent = ''; }, wait);
   }
-  setTimeout(next, 1400);
+  penalty = { a: false, b: false };
+}
+function endRound(winner) { // winner: 'a' | 'b' | 'ab' | ''
+  if (!open) return; open = false; clearTimeout(tieTimer);
+  for (const s of ['a', 'b']) if (winner.indexOf(s) >= 0) score[s]++;
+  if (winner === 'ab') ties++;
+  if (!winner) missed.push(cur.w);
+  round.win = winner; rounds.push(round);
+  for (const s of ['a', 'b']) {
+    P[s].classList.remove('wait'); P[s].classList.add('locked');
+    P[s].querySelectorAll('.opt').forEach(o => { if (o.textContent === cur.right) o.classList.add('right'); });
+    q(s)('.score').textContent = score[s];
+    q(s)('.msg').textContent = winner === 'ab' ? '同时点对，各 +1' : winner ? (winner === s ? '抢到了！+1' : '对方抢到了') : '都没答对';
+  }
+  setTimeout(next, 1500);
 }
 function tap(el, ev) {
   const s = el.dataset.s;
   if (!open || locked[s]) return;
-  const ms = Math.round(ev.timeStamp - t0 > 0 && ev.timeStamp < 1e12 ? ev.timeStamp - t0 : performance.now() - t0);
-  const ok = el.textContent === cur.zh;
-  if (round[s] === null) round[s] = { ms: ms, ok: ok };
-  if (ok) { score[s]++; endRound(s); return; }
-  locked[s] = true; el.classList.add('wrong'); P[s].classList.add('locked');
-  q(s)('.msg').textContent = '点错了，这题等一等';
-  if (locked.a && locked.b) endRound('');
+  if (!ready[s]) { early++; return; }          // 还没到能点的时间：不算数，也不罚
+  const now = (ev.timeStamp > 0 && ev.timeStamp < 1e12) ? ev.timeStamp : performance.now();
+  const ok = el.textContent === cur.right;
+  if (round[s] === null) round[s] = { ms: Math.round(now - t0), ok: ok };
+  if (!ok) {
+    locked[s] = true; penalty[s] = true; el.classList.add('wrong'); P[s].classList.add('locked');
+    q(s)('.msg').textContent = '点错了，这题等一等';
+    if (hit[other(s)] !== null) return;        // 对方已点对，等判定
+    if (locked.a && locked.b) endRound('');
+    return;
+  }
+  hit[s] = now; locked[s] = true;
+  const o = other(s);
+  if (hit[o] !== null) { endRound(Math.abs(hit[s] - hit[o]) <= TIE_MS ? 'ab' : (hit[s] < hit[o] ? s : o)); return; }
+  // 等一小会儿，看对方是不是同一瞬间也点对了（旧手机会把同时按下的两指记成同一毫秒）
+  tieTimer = setTimeout(() => endRound(s), 40);
 }
 function finish() {
   const res = score.a === score.b ? '平局' : (score.a > score.b ? '红队赢了' : '蓝队赢了');
   cover.querySelector('h1').textContent = res;
   const ps = cover.querySelectorAll('p');
   ps[0].textContent = '红队 ' + score.a + ' 分，蓝队 ' + score.b + ' 分。';
-  ps[1].textContent = '测试完成，可以关掉了。想再来一局就点下面。';
+  ps[1].textContent = missed.length ? '这一局两个人都没答对的词：' : '20 个词都有人答对，厉害！';
   ps[2].textContent = '';
+  review.textContent = missed.map(w => w.en + ' ' + w.zh).join('　');
   startBtn.textContent = '再来一局';
   cover.style.display = 'flex';
-  // 两人都点到的题里，先后差得最小的是多少毫秒
-  const gaps = rounds.filter(r => r.a && r.b).map(r => Math.abs(r.a.ms - r.b.ms));
-  report('结束', { score: score, n: rounds.length, bothSides: bothSides, maxTouch: maxTouch, lost: lost,
-    minGap: gaps.length ? Math.min.apply(null, gaps) : null,
+  report('结束', { score: score, n: rounds.length, ties: ties, early: early, maxTouch: maxTouch, lost: lost, missed: missed.length,
     rounds: rounds.map(r => [r.n, r.win, r.a ? r.a.ms : null, r.b ? r.b.ms : null]) });
 }
 function start() {
-  order = shuffle(WORDS.map((_, i) => i)); idx = -1; score = { a: 0, b: 0 }; rounds = []; bothSides = 0; maxTouch = 0; lost = 0;
+  order = shuffle(ALL.slice()).slice(0, N); idx = -1; score = { a: 0, b: 0 }; penalty = { a: false, b: false };
+  rounds = []; missed = []; maxTouch = 0; lost = 0; early = 0; ties = 0; review.textContent = '';
   cover.style.display = 'none';
-  report('开始', { ua: navigator.userAgent, w: innerWidth, h: innerHeight, touch: navigator.maxTouchPoints || 0,
-    land: matchMedia('(orientation:landscape)').matches });
+  report('开始', { ua: navigator.userAgent, w: innerWidth, h: innerHeight, land: matchMedia('(orientation:landscape)').matches });
   next();
 }
 
-// 用 pointerdown：手指一碰到就算，不等抬手；每根手指各算各的，两个人同时点互不影响
+// 用 pointerdown：手指一碰到就算，每根手指各算各的，两个人同时点互不影响
 const stage = document.getElementById('stage');
 stage.addEventListener('pointerdown', ev => {
   active.add(ev.pointerId); if (active.size > maxTouch) maxTouch = active.size;
   const el = ev.target.closest ? ev.target.closest('.opt') : null;
-  if (el) { el.classList.add('down'); tap(el, ev); }
+  if (el) tap(el, ev);
   ev.preventDefault();
 });
-function up(ev) { active.delete(ev.pointerId); document.querySelectorAll('.opt.down').forEach(o => { if (!active.size) o.classList.remove('down'); }); }
+function up(ev) { active.delete(ev.pointerId); }
 stage.addEventListener('pointerup', up);
 stage.addEventListener('pointercancel', ev => { lost++; up(ev); });
-// 挡住双指放大、双击放大、下拉刷新、长按菜单
 for (const t of ['gesturestart', 'gesturechange', 'dblclick', 'contextmenu']) document.addEventListener(t, e => e.preventDefault());
-document.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
+document.addEventListener('touchmove', e => { if (!e.target.closest || !e.target.closest('#review')) e.preventDefault(); }, { passive: false });
 startBtn.addEventListener('click', start);
 </script>
 </body>
