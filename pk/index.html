@@ -40,6 +40,12 @@
   #review{touch-action:pan-y;margin-top:12px;font-size:15px;line-height:1.8;color:#ffe9b0;max-width:520px;max-height:34vh;overflow:auto}
   .half.wait .opt{opacity:.25}
   .word.zh{font-size:clamp(26px,8vmin,54px)}
+  .word.long{font-size:clamp(20px,5.6vmin,40px);line-height:1.2}
+  .opt.small{font-size:clamp(14px,3.9vmin,24px)}
+  #pick{margin-top:14px;font-size:18px}
+  #pick label{display:inline-block;margin:6px 10px}
+  #pick select{font-size:18px;padding:8px 10px;border-radius:10px}
+  #pickmsg{color:#ffb020;font-size:15px;min-height:22px;margin-top:4px}
   #cover small{margin-top:14px;color:#888;font-size:12px}
 </style>
 </head>
@@ -58,8 +64,9 @@
 <div id="cover">
   <h1>单词抢答</h1>
   <p>两个人用同一台手机或平板，一人一半屏幕。</p>
-  <p>看题目，点对应的意思。<b>先点对的得 1 分</b>，同时点对各得 1 分。</p>
+  <p>看题目（单词、短语或句子），点对应的意思。<b>先点对的得 1 分</b>，同时点对各得 1 分。</p>
   <p>点错了这一题不能再点，下一题还要多等一会儿。一共 20 题。</p>
+  <div id="pick" style="display:none"><label>红队是 <select id="whoa"></select></label><label>蓝队是 <select id="whob"></select></label><div id="pickmsg"></div></div>
   <div id="review"></div>
   <button id="start">开始</button>
   <small id="foot"></small>
@@ -67,14 +74,35 @@
 <script src="words.js"></script>
 <script>
 // 词库：words.js（都在剑桥 KET 官方词表里）。每局随机 20 题，题型随机：看英文选中文 / 看中文选英文。
-const GROUPS = Object.keys(KET_GROUPS).map(g => KET_GROUPS[g].split(',').map(x => { const p = x.split('='); return { en: p[0], zh: p[1] }; }));
+const GROUPS = [], GNAME = [], GKIND = [];
+function addGroups(obj, sep, kindOf) { Object.keys(obj).forEach(g => { GNAME.push(g); GKIND.push(kindOf(g)); GROUPS.push(obj[g].split(sep).map(x => { const p = x.split('='); return { en: p[0], zh: p[1] }; })); }); }
+addGroups(KET_GROUPS, ',', () => 'w');
+addGroups(window.KET_PHRASES || {}, ';', g => g.indexOf('常用句') === 0 ? 's' : 'p');
 const ALL = []; GROUPS.forEach((items, gi) => items.forEach((w, wi) => ALL.push([gi, wi])));
+const BY = { w: [], p: [], s: [] }; ALL.forEach(x => BY[GKIND[x[0]]].push(x));
+const MIX = { w: 12, p: 4, s: 4 };   // 每局：12 个单词、4 个短语、4 句常用句
 const N = 20, OPEN_MS = 1000, PENALTY_MS = 1500, TIE_MS = 8;
 
 // 链接 # 后面可带 h=飞书收件箱编号，只发技术数据（#抢答），不是成绩，不进表格。
 const hash = new URLSearchParams(location.hash.slice(1));
 const HOOK = /^[\w-]{20,}$/.test(hash.get('h') || '') ? 'https://open.feishu.cn/open-apis/bot/v2/hook/' + hash.get('h') : '';
 const RUN = Math.random().toString(36).slice(2, 8);
+// 链接 # 后面还可带 n=名单（私下发的链接里才有，公开网页里不写名字）。选了是谁，作答才会记进表格。
+let NAMES = [];
+try { const raw = (hash.get('n') || '').replace(/-/g, '+').replace(/_/g, '/'); if (raw) NAMES = JSON.parse(decodeURIComponent(escape(atob(raw)))); } catch (e) { NAMES = []; }
+if (!Array.isArray(NAMES)) NAMES = [];
+NAMES = NAMES.filter(x => typeof x === 'string' && x.length > 0 && x.length <= 8).slice(0, 6);
+let who = { a: '', b: '' }, gameNo = 0, sent = 0, sendFail = 0;
+function record(s, r) {   // 每次作答发一条"#交卷"，家里电脑会收进答题记录表
+  if (!HOOK || !who[s]) return;
+  const test = who[s] === '测试';
+  const body = { v: 1, id: RUN + '-' + gameNo + '-' + round.n + s, kind: test ? 'test' : 'answer', who: '', student: who[s],
+    lesson: '抢答-' + RUN + '-' + gameNo, subject: '英语抢答', topic: GNAME[cur.gi], level: '', phase: 'main',
+    prompt: cur.show, given: r.given, answer: cur.right, correct: r.ok, usedMs: r.ms, src: '同屏抢答', t: new Date().toISOString() };
+  fetch(HOOK, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ msg_type: 'text', content: { text: '#交卷 ' + JSON.stringify(body) } }) })
+    .then(x => x.json()).then(j => { if (j && j.code === 0) sent++; else sendFail++; }).catch(() => { sendFail++; });
+}
 function report(item, data) {
   if (!HOOK) return Promise.resolve();
   return fetch(HOOK, { method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -83,7 +111,7 @@ function report(item, data) {
 
 const P = { a: document.getElementById('pa'), b: document.getElementById('pb') };
 const cover = document.getElementById('cover'), startBtn = document.getElementById('start'), review = document.getElementById('review');
-document.getElementById('foot').textContent = '词库 ' + ALL.length + ' 个 KET 单词';
+document.getElementById('foot').textContent = '词库：' + BY.w.length + ' 个单词，' + BY.p.length + ' 个短语，' + BY.s.length + ' 句常用句';
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 const q = s => P[s].querySelector.bind(P[s]);
 const other = s => s === 'a' ? 'b' : 'a';
@@ -100,17 +128,17 @@ function makeQuestion(gi, wi) {
   // 干扰项从同一组里抽，意思和写法都不能和正确答案一样
   const pool = shuffle(items.filter(x => x.zh !== w.zh && x.en !== w.en));
   const opts = [w[key]]; for (const x of pool) { if (opts.length >= 4) break; if (opts.indexOf(x[key]) < 0) opts.push(x[key]); }
-  return { show: w[show], right: w[key], opts: shuffle(opts), en2zh: en2zh, w: w };
+  return { show: w[show], right: w[key], opts: shuffle(opts), en2zh: en2zh, w: w, gi: gi };
 }
 function render() {
   for (const s of ['a', 'b']) {
-    const wd = q(s)('.word'); wd.textContent = cur.show; wd.classList.toggle('zh', !cur.en2zh);
+    const wd = q(s)('.word'); wd.textContent = cur.show; wd.classList.toggle('zh', !cur.en2zh); wd.classList.toggle('long', cur.show.length > 14);
     q(s)('.msg').textContent = penalty[s] ? '上一题点错了，多等一会儿' : '';
     q(s)('.prog').textContent = (idx + 1) + ' / ' + order.length;
     q(s)('.score').textContent = score[s];
     P[s].classList.remove('locked'); P[s].classList.add('wait');
     const box = q(s)('.opts'); box.textContent = '';
-    cur.opts.forEach(txt => { const d = document.createElement('div'); d.className = 'opt'; d.textContent = txt; d.dataset.s = s; box.appendChild(d); });
+    cur.opts.forEach(txt => { const d = document.createElement('div'); d.className = 'opt' + (txt.length > (cur.en2zh ? 7 : 16) ? ' small' : ''); d.textContent = txt; d.dataset.s = s; box.appendChild(d); });
   }
 }
 function next() {
@@ -147,7 +175,7 @@ function tap(el, ev) {
   if (!ready[s]) { early++; return; }          // 还没到能点的时间：不算数，也不罚
   const now = (ev.timeStamp > 0 && ev.timeStamp < 1e12) ? ev.timeStamp : performance.now();
   const ok = el.textContent === cur.right;
-  if (round[s] === null) round[s] = { ms: Math.round(now - t0), ok: ok };
+  if (round[s] === null) { round[s] = { ms: Math.round(now - t0), ok: ok, given: el.textContent }; record(s, round[s]); }
   if (!ok) {
     locked[s] = true; penalty[s] = true; el.classList.add('wrong'); P[s].classList.add('locked');
     q(s)('.msg').textContent = '点错了，这题等一等';
@@ -167,7 +195,7 @@ function finish() {
   const ps = cover.querySelectorAll('p');
   ps[0].textContent = '红队 ' + score.a + ' 分，蓝队 ' + score.b + ' 分。';
   ps[1].textContent = missed.length ? '这一局两个人都没答对的词：' : '20 个词都有人答对，厉害！';
-  ps[2].textContent = '';
+  ps[2].textContent = (HOOK && (who.a || who.b)) ? '作答记录已发给爸爸（' + sent + ' 条）。' : '';
   review.textContent = missed.map(w => w.en + ' ' + w.zh).join('　');
   startBtn.textContent = '再来一局';
   cover.style.display = 'flex';
@@ -175,10 +203,16 @@ function finish() {
     rounds: rounds.map(r => [r.n, r.win, r.a ? r.a.ms : null, r.b ? r.b.ms : null]) });
 }
 function start() {
-  order = shuffle(ALL.slice()).slice(0, N); idx = -1; score = { a: 0, b: 0 }; penalty = { a: false, b: false };
+  if (NAMES.length) {
+    who = { a: document.getElementById('whoa').value, b: document.getElementById('whob').value };
+    if (!who.a || !who.b) { document.getElementById('pickmsg').textContent = '请先选好红队和蓝队是谁'; return; }
+    if (who.a === who.b && who.a !== '测试') { document.getElementById('pickmsg').textContent = '红队和蓝队不能是同一个人'; return; }
+  }
+  gameNo++; sent = 0; sendFail = 0;
+  order = shuffle([].concat(shuffle(BY.w.slice()).slice(0, MIX.w), shuffle(BY.p.slice()).slice(0, MIX.p), shuffle(BY.s.slice()).slice(0, MIX.s))); idx = -1; score = { a: 0, b: 0 }; penalty = { a: false, b: false };
   rounds = []; missed = []; maxTouch = 0; lost = 0; early = 0; ties = 0; review.textContent = '';
   cover.style.display = 'none';
-  report('开始', { ua: navigator.userAgent, w: innerWidth, h: innerHeight, land: matchMedia('(orientation:landscape)').matches });
+  report('开始', { rec: !!(who.a || who.b), ua: navigator.userAgent, w: innerWidth, h: innerHeight, land: matchMedia('(orientation:landscape)').matches });
   next();
 }
 
@@ -195,6 +229,11 @@ stage.addEventListener('pointerup', up);
 stage.addEventListener('pointercancel', ev => { lost++; up(ev); });
 for (const t of ['gesturestart', 'gesturechange', 'dblclick', 'contextmenu']) document.addEventListener(t, e => e.preventDefault());
 document.addEventListener('touchmove', e => { if (!e.target.closest || !e.target.closest('#review')) e.preventDefault(); }, { passive: false });
+if (NAMES.length) {   // 私下链接：开始前选红队、蓝队是谁
+  const box = document.getElementById('pick'); box.style.display = 'block';
+  for (const s of ['a', 'b']) { const sel = document.getElementById('who' + s);
+    [''].concat(NAMES).forEach(n => { const o = document.createElement('option'); o.value = n; o.textContent = n || '请选择'; sel.appendChild(o); }); }
+}
 startBtn.addEventListener('click', start);
 </script>
 </body>
